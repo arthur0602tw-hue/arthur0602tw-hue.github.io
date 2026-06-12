@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>給你的，最後一關</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    background: #dff0fb;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── clouds bg ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 120px 60px at 10% 15%, #fff 80%, transparent 100%),
+      radial-gradient(ellipse 80px 40px at 18% 12%, #fff 80%, transparent 100%),
+      radial-gradient(ellipse 100px 50px at 55% 8%, #fff 80%, transparent 100%),
+      radial-gradient(ellipse 70px 35px at 62% 5%, #fff 80%, transparent 100%),
+      radial-gradient(ellipse 90px 45px at 85% 18%, #fff 80%, transparent 100%),
+      radial-gradient(ellipse 60px 30px at 79% 14%, #fff 80%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── stage ── */
+  #stage {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .scene {
+    display: none;
+    animation: fadeIn .5s ease;
+    width: 100%;
+    max-width: 600px;
+  }
+  .scene.active { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+  /* ── card ── */
+  .card {
+    background: rgba(255,255,255,0.88);
+    border-radius: 24px;
+    padding: 2rem 2rem 1.5rem;
+    width: 100%;
+    box-shadow: 0 2px 0 rgba(100,180,255,.3);
+    text-align: center;
+  }
+
+  /* ── progress ── */
+  .progress-bar {
+    width: 100%;
+    height: 8px;
+    background: rgba(255,255,255,.5);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: #378add;
+    border-radius: 99px;
+    transition: width .4s ease;
+  }
+  .step-label {
+    font-size: 13px;
+    color: #185fa5;
+    font-weight: 500;
+    letter-spacing: .05em;
+    align-self: flex-start;
+  }
+
+  /* ── photo placeholder ── */
+  .photo {
+    width: 100%;
+    aspect-ratio: 4/3;
+    border-radius: 16px;
+    object-fit: cover;
+    background: #b5d4f4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: #185fa5;
+    overflow: hidden;
+    position: relative;
+  }
+  .photo img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    position: absolute; inset: 0;
+  }
+  .photo-hint {
+    font-size: 11px;
+    color: #185fa5;
+    opacity: .6;
+    padding: 1rem;
+    z-index: 1;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  h2 { font-size: 1.3rem; font-weight: 700; color: #0c447c; margin-bottom: .5rem; }
+  p { font-size: 1rem; color: #185fa5; line-height: 1.7; }
+  .sub { font-size: .85rem; color: #378add; margin-top: .25rem; }
+
+  /* ── interactive objects ── */
+  .objects-area {
+    width: 100%;
+    min-height: 120px;
+    position: relative;
+    margin-top: .5rem;
+  }
+
+  .obj {
+    position: absolute;
+    cursor: pointer;
+    font-size: 2.2rem;
+    user-select: none;
+    transition: transform .15s;
+    filter: drop-shadow(0 2px 4px rgba(0,80,160,.1));
+  }
+  .obj:hover { transform: scale(1.25) rotate(-5deg); }
+  .obj:active { transform: scale(.9); }
+  .obj.wiggle { animation: wiggle .4s ease; }
+  @keyframes wiggle {
+    0%,100% { transform: rotate(0); }
+    25% { transform: rotate(-12deg) scale(1.2); }
+    75% { transform: rotate(12deg) scale(1.2); }
+  }
+
+  /* ── drag zone ── */
+  .drag-area {
+    width: 100%;
+    min-height: 100px;
+    border: 2px dashed #85b7eb;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .85rem;
+    color: #378add;
+    position: relative;
+    transition: background .2s;
+    margin-top: .5rem;
+  }
+  .drag-area.over { background: #e6f1fb; }
+  .drag-area .dropped { font-size: 2.5rem; }
+
+  .draggable {
+    cursor: grab;
+    font-size: 2.2rem;
+    display: inline-block;
+    margin: .4rem;
+    transition: transform .15s;
+  }
+  .draggable:hover { transform: scale(1.2); }
+  .draggable:active { cursor: grabbing; }
+
+  /* ── next btn ── */
+  .next-btn {
+    background: #378add;
+    color: #fff;
+    border: none;
+    border-radius: 99px;
+    padding: .75rem 2.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .15s, background .15s;
+    display: none;
+  }
+  .next-btn.visible { display: inline-block; }
+  .next-btn:hover { background: #185fa5; transform: scale(1.04); }
+  .next-btn:active { transform: scale(.97); }
+
+  /* ── hint ── */
+  .hint {
+    font-size: .8rem;
+    color: #378add;
+    opacity: .7;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
+
+  /* ── final scene ── */
+  .firework-canvas {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .final-emoji { font-size: 4rem; }
+  .final-title { font-size: 1.6rem; font-weight: 800; color: #0c447c; }
+  .final-msg { font-size: 1rem; color: #185fa5; line-height: 1.8; }
+
+  /* ── typewriter ── */
+  .typewriter { border-right: 2px solid #378add; white-space: pre-wrap; overflow: hidden; }
+
+  /* ── slider ── */
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 8px;
+    border-radius: 99px;
+    background: #b5d4f4;
+    outline: none;
+    margin: .5rem 0;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: #378add;
+    cursor: pointer;
+  }
+
+  /* ── memory board ── */
+  .memory-board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+    margin-top: .5rem;
+  }
+  .mem-card {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    background: #b5d4f4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all .2s;
+  }
+  .mem-card:hover { transform: scale(1.08); border-color: #378add; }
+  .mem-card.flipped { background: #e6f1fb; border-color: #185fa5; }
+
+  /* ── balloon ── */
+  .balloon {
+    font-size: 3rem;
+    cursor: pointer;
+    display: inline-block;
+    animation: float 3s ease-in-out infinite;
+    margin: .3rem;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-12px) rotate(3deg); }
+  }
+  .balloon.popped { animation: none; font-size: 1.5rem; }
+
+  /* ── input ── */
+  .text-input {
+    border: 2px solid #85b7eb;
+    border-radius: 12px;
+    padding: .6rem 1rem;
+    font-size: 1rem;
+    width: 100%;
+    color: #0c447c;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .text-input:focus { border-color: #185fa5; }
+
+  /* ── rating stars ── */
+  .stars { display: flex; gap: 8px; justify-content: center; margin-top: .5rem; }
+  .star {
+    font-size: 2rem;
+    cursor: pointer;
+    filter: grayscale(1);
+    transition: filter .2s, transform .2s;
+  }
+  .star.lit { filter: none; }
+  .star:hover { transform: scale(1.2); }
+
+  /* ── letter ── */
+  .letter-box {
+    background: #fff;
+    border-radius: 16px;
+    border: 1.5px solid #85b7eb;
+    padding: 1.5rem;
+    text-align: left;
+    font-size: .95rem;
+    color: #0c447c;
+    line-height: 1.9;
+    position: relative;
+  }
+  .letter-box::before {
+    content: '';
+    display: block;
+    width: 100%; height: 4px;
+    background: repeating-linear-gradient(90deg, #85b7eb 0, #85b7eb 8px, transparent 8px, transparent 16px);
+    border-radius: 2px;
+    margin-bottom: 1rem;
+  }
+</style>
+</head>
+<body>
+
+<canvas class="firework-canvas" id="fwCanvas"></canvas>
+
+<div id="stage">
+
+  <!-- ══ 封面 ══ -->
+  <div class="scene active" id="s0">
+    <div class="card">
+      <div style="font-size:3.5rem;margin-bottom:1rem">☁️</div>
+      <h2>嘿，你好</h2>
+      <p>這是一個有點奇怪、但我覺得蠻酷的東西<br>你需要過10關才能看完它</p>
+      <p class="sub" style="margin-top:.5rem">準備好了嗎？</p>
+    </div>
+    <div class="hint">點下面那朵雲開始 ↓</div>
+    <div class="objects-area" style="min-height:80px;display:flex;justify-content:center;align-items:center;">
+      <span class="obj" style="position:relative;font-size:4rem;" id="startCloud" onclick="startGame()">☁️</span>
+    </div>
+  </div>
+
+  <!-- ══ 第1關：點泡泡 ══ -->
+  <div class="scene" id="s1">
+    <div class="step-label">第 1 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:10%"></div></div>
+    <div class="card">
+      <div class="photo">
+        <img src="" id="photo1" style="display:none" alt="">
+        <div class="photo-hint">📷 把這裡換成你們的照片<br><code>id="photo1"</code></div>
+      </div>
+      <h2 style="margin-top:1rem">我想起我們認識的那天</h2>
+      <p>當時真的沒想太多<br>就覺得，這個人好像蠻有趣的</p>
+    </div>
+    <div class="hint">點破所有泡泡繼續 →</div>
+    <div class="objects-area" style="min-height:100px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px" id="bubblesArea">
+    </div>
+    <button class="next-btn" id="btn1" onclick="goTo(2)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第2關：拖曳拼圖 ══ -->
+  <div class="scene" id="s2">
+    <div class="step-label">第 2 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:20%"></div></div>
+    <div class="card">
+      <div class="photo">
+        <img src="" id="photo2" style="display:none" alt="">
+        <div class="photo-hint">📷 換上你們的照片<br><code>id="photo2"</code></div>
+      </div>
+      <h2 style="margin-top:1rem">曖昧這種東西</h2>
+      <p>就像拼圖，明明差一塊就完整了<br>但就是拼不上去</p>
+    </div>
+    <div class="hint">把拼圖塊拖進框框裡</div>
+    <div style="display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%;margin-top:.5rem">
+      <div id="pieces" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+        <span class="draggable" draggable="true" data-val="🧩" ondragstart="drag(event)">🧩</span>
+        <span class="draggable" draggable="true" data-val="💫" ondragstart="drag(event)">💫</span>
+        <span class="draggable" draggable="true" data-val="✨" ondragstart="drag(event)">✨</span>
+      </div>
+      <div class="drag-area" id="dropZone2" ondragover="allowDrop(event)" ondrop="dropIt(event,'dropZone2','btn2',3)">
+        <span style="color:#85b7eb">拖到這裡</span>
+      </div>
+    </div>
+    <button class="next-btn" id="btn2" onclick="goTo(3)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第3關：點氣球 ══ -->
+  <div class="scene" id="s3">
+    <div class="step-label">第 3 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:30%"></div></div>
+    <div class="card">
+      <div class="photo">
+        <img src="" id="photo3" style="display:none" alt="">
+        <div class="photo-hint">📷 換上你們的照片<br><code>id="photo3"</code></div>
+      </div>
+      <h2 style="margin-top:1rem">那些沒說出口的話</h2>
+      <p>就像這些氣球一樣<br>飄在空中，沒人知道裡面裝了什麼</p>
+    </div>
+    <div class="hint">把氣球都戳破吧</div>
+    <div style="text-align:center;width:100%;margin-top:.5rem" id="balloonArea">
+      <span class="balloon" onclick="popBalloon(this,'btn3')">🎈</span>
+      <span class="balloon" onclick="popBalloon(this,'btn3')" style="animation-delay:.5s">🎈</span>
+      <span class="balloon" onclick="popBalloon(this,'btn3')" style="animation-delay:1s">🎈</span>
+      <span class="balloon" onclick="popBalloon(this,'btn3')" style="animation-delay:1.5s">🎈</span>
+      <span class="balloon" onclick="popBalloon(this,'btn3')" style="animation-delay:.3s">🎈</span>
+    </div>
+    <button class="next-btn" id="btn3" onclick="goTo(4)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第4關：滑桿 ══ -->
+  <div class="scene" id="s4">
+    <div class="step-label">第 4 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:40%"></div></div>
+    <div class="card">
+      <div class="photo">
+        <img src="" id="photo4" style="display:none" alt="">
+        <div class="photo-hint">📷 換上你們的照片<br><code>id="photo4"</code></div>
+      </div>
+      <h2 style="margin-top:1rem">我後悔的程度是...</h2>
+      <p>沒有把話說清楚，大概是這樣吧</p>
+      <div style="margin-top:1.2rem;padding:0 .5rem">
+        <input type="range" min="0" max="100" value="0" id="regretSlider" oninput="sliderMove(this)">
+        <div style="display:flex;justify-content:space-between;font-size:.8rem;color:#378add;margin-top:.3rem">
+          <span>完全不後悔</span><span>超級後悔</span>
+        </div>
+        <p id="sliderMsg" style="margin-top:.8rem;font-size:.9rem;color:#0c447c;min-height:2rem;font-weight:500"></p>
+      </div>
+    </div>
+    <button class="next-btn" id="btn4" onclick="goTo(5)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第5關：記憶翻牌 ══ -->
+  <div class="scene" id="s5">
+    <div class="step-label">第 5 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:50%"></div></div>
+    <div class="card">
+      <h2>翻開你記得的我</h2>
+      <p>六張牌，翻開三張你最有印象的</p>
+    </div>
+    <div class="memory-board" id="memBoard">
+      <div class="mem-card" onclick="flipCard(this,'btn5')">😂</div>
+      <div class="mem-card" onclick="flipCard(this,'btn5')">🎵</div>
+      <div class="mem-card" onclick="flipCard(this,'btn5')">🍜</div>
+      <div class="mem-card" onclick="flipCard(this,'btn5')">🌙</div>
+      <div class="mem-card" onclick="flipCard(this,'btn5')">📱</div>
+      <div class="mem-card" onclick="flipCard(this,'btn5')">☕</div>
+    </div>
+    <button class="next-btn" id="btn5" onclick="goTo(6)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第6關：星星評分 ══ -->
+  <div class="scene" id="s6">
+    <div class="step-label">第 6 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:60%"></div></div>
+    <div class="card">
+      <div class="photo">
+        <img src="" id="photo6" style="display:none" alt="">
+        <div class="photo-hint">📷 換上你們的照片<br><code>id="photo6"</code></div>
+      </div>
+      <h2 style="margin-top:1rem">給我們的曖昧打個分</h2>
+      <p>這段關係整體體驗如何？<br>請誠實評價 ⭐</p>
+      <div class="stars" id="stars">
+        <span class="star" onclick="rateStar(1)">⭐</span>
+        <span class="star" onclick="rateStar(2)">⭐</span>
+        <span class="star" onclick="rateStar(3)">⭐</span>
+        <span class="star" onclick="rateStar(4)">⭐</span>
+        <span class="star" onclick="rateStar(5)">⭐</span>
+      </div>
+      <p id="starMsg" style="margin-top:.8rem;font-size:.9rem;color:#0c447c;font-weight:500;min-height:1.4rem"></p>
+    </div>
+    <button class="next-btn" id="btn6" onclick="goTo(7)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第7關：打字輸入 ══ -->
+  <div class="scene" id="s7">
+    <div class="step-label">第 7 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:70%"></div></div>
+    <div class="card">
+      <h2>如果你可以說一句話</h2>
+      <p>就一句，你想對我說什麼？<br><span class="sub">(打完按確認，不管你打什麼都可以繼續)</span></p>
+      <div style="margin-top:1rem;display:flex;gap:8px;flex-wrap:wrap">
+        <input type="text" class="text-input" id="userMsg" placeholder="說點什麼..." maxlength="50">
+        <button onclick="confirmMsg()" style="background:#378add;color:#fff;border:none;border-radius:12px;padding:.6rem 1.2rem;font-size:.95rem;cursor:pointer;white-space:nowrap">確認</button>
+      </div>
+      <p id="replyMsg" style="margin-top:.8rem;font-size:.9rem;color:#0c447c;min-height:1.4rem;font-weight:500"></p>
+    </div>
+    <button class="next-btn" id="btn7" onclick="goTo(8)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第8關：點散落的星星 ══ -->
+  <div class="scene" id="s8">
+    <div class="step-label">第 8 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:80%"></div></div>
+    <div class="card">
+      <div class="photo">
+        <img src="" id="photo8" style="display:none" alt="">
+        <div class="photo-hint">📷 換上你們的照片<br><code>id="photo8"</code></div>
+      </div>
+      <h2 style="margin-top:1rem">我希望你記得的事</h2>
+      <p>這些小星星都是我想說的話<br>點開看看</p>
+    </div>
+    <div class="objects-area" style="min-height:130px" id="starsArea">
+    </div>
+    <button class="next-btn" id="btn8" onclick="goTo(9)">下一關 →</button>
+  </div>
+
+  <!-- ══ 第9關：拖曳道別 ══ -->
+  <div class="scene" id="s9">
+    <div class="step-label">第 9 關 / 10</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:90%"></div></div>
+    <div class="card">
+      <h2>最後一個任務</h2>
+      <p>把這朵雲拖進框框裡<br>然後我們就可以好好說再見了</p>
+    </div>
+    <div style="text-align:center;width:100%;margin-top:.5rem">
+      <span class="draggable" draggable="true" data-val="☁️" id="lastCloud" ondragstart="drag(event)" style="font-size:3.5rem">☁️</span>
+    </div>
+    <div class="drag-area" id="dropZone9" ondragover="allowDrop(event)" ondrop="dropIt(event,'dropZone9','btn9',10)" style="min-height:90px;margin-top:1rem;font-size:1rem">
+      <span style="color:#85b7eb;font-size:.9rem">把雲拖到這裡 ☁️</span>
+    </div>
+    <button class="next-btn" id="btn9" onclick="goTo(10)">最後一關 →</button>
+  </div>
+
+  <!-- ══ 第10關：終章 ══ -->
+  <div class="scene" id="s10">
+    <div class="step-label">第 10 關 / 10 ✓</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:100%"></div></div>
+    <div class="card">
+      <div class="final-emoji">🌤️</div>
+      <div class="final-title" style="margin:.8rem 0 .5rem">謝謝你，認識過我</div>
+      <div class="letter-box" style="margin:1rem 0">
+        <p class="final-msg" id="finalLetter"></p>
+      </div>
+      <p class="sub">沒有遺憾，只有一點點捨不得</p>
+    </div>
+    <div class="hint" style="text-align:center">— 掰了，好好的 ☁️ —</div>
+  </div>
+
+</div>
+
+<script>
+const FINAL_LETTER = `嘿，
+
+你終於走到最後一關了，謝謝你願意點進來。
+
+說真的，我不知道我們之間算什麼，可能連你也不確定。但我知道，那段時間你讓我笑了很多次，那些回憶都是真的。
+
+我沒有要怪誰。有些事情沒說清楚，不代表我們之間有什麼問題——有時候，有些話就是說不出口，那也可以的。
+
+希望你過得好。
+
+真的。`;
+
+let bubbleCount = 0;
+let balloonCount = 0;
+let flipCount = 0;
+let starCount = 0;
+let starPicked = 0;
+let starsClicked = 0;
+const starMessages = ['', '好吧，我懂','還算OK','不錯耶','其實蠻好的','值得五顆星！'];
+
+function startGame() {
+  const cloud = document.getElementById('startCloud');
+  cloud.classList.add('wiggle');
+  setTimeout(() => goTo(1), 400);
+}
+
+function goTo(n) {
+  document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+  const next = document.getElementById('s' + n);
+  if (next) next.classList.add('active');
+  if (n === 1) initBubbles();
+  if (n === 8) initStars();
+  if (n === 10) startFinal();
+}
+
+/* 第1關：泡泡 */
+function initBubbles() {
+  bubbleCount = 0;
+  const area = document.getElementById('bubblesArea');
+  area.innerHTML = '';
+  const emojis = ['🫧','🫧','🫧','🫧','🫧','🫧'];
+  emojis.forEach((e,i) => {
+    const el = document.createElement('span');
+    el.textContent = e;
+    el.className = 'obj';
+    el.style.position = 'relative';
+    el.style.fontSize = (1.8 + Math.random() * 1.2) + 'rem';
+    el.style.margin = '6px';
+    el.onclick = function() {
+      this.textContent = '💨';
+      this.style.opacity = '.3';
+      this.onclick = null;
+      bubbleCount++;
+      if (bubbleCount >= emojis.length) {
+        document.getElementById('btn1').classList.add('visible');
+      }
+    };
+    area.appendChild(el);
+  });
+}
+
+/* 拖曳 */
+let dragVal = '';
+function drag(e) { dragVal = e.target.dataset.val; }
+function allowDrop(e) { e.preventDefault(); e.currentTarget.classList.add('over'); }
+function dropIt(e, zoneId, btnId, nextScene) {
+  e.preventDefault();
+  const zone = document.getElementById(zoneId);
+  zone.classList.remove('over');
+  zone.innerHTML = '<span class="dropped">' + dragVal + '</span>';
+  document.getElementById(btnId).classList.add('visible');
+}
+
+/* 第3關：氣球 */
+function popBalloon(el, btnId) {
+  el.classList.add('popped');
+  el.textContent = '💥';
+  el.onclick = null;
+  balloonCount++;
+  const total = document.getElementById('balloonArea').querySelectorAll('.balloon').length;
+  if (balloonCount >= total) {
+    document.getElementById(btnId).classList.add('visible');
+  }
+}
+
+/* 第4關：滑桿 */
+function sliderMove(el) {
+  const v = parseInt(el.value);
+  const msgs = [
+    [0,20, '根本沒什麼好後悔的 👀'],
+    [21,40, '偶爾還是會想到 🌧️'],
+    [41,60, '後悔是有，但沒關係'],
+    [61,80, '後悔說不清楚，但算了'],
+    [81,100, '有點後悔... 但這樣也好 ☁️'],
+  ];
+  let msg = '';
+  for (const [min,max,m] of msgs) { if (v >= min && v <= max) { msg = m; break; } }
+  document.getElementById('sliderMsg').textContent = msg;
+  if (v > 0) document.getElementById('btn4').classList.add('visible');
+}
+
+/* 第5關：翻牌 */
+function flipCard(el, btnId) {
+  if (el.classList.contains('flipped')) return;
+  el.classList.add('flipped');
+  el.style.background = '#e6f1fb';
+  flipCount++;
+  if (flipCount >= 3) {
+    document.getElementById(btnId).classList.add('visible');
+  }
+}
+
+/* 第6關：星星 */
+function rateStar(n) {
+  starPicked = n;
+  document.querySelectorAll('.star').forEach((s,i) => {
+    s.classList.toggle('lit', i < n);
+  });
+  document.getElementById('starMsg').textContent = starMessages[n] || '';
+  document.getElementById('btn6').classList.add('visible');
+}
+
+/* 第7關：輸入 */
+function confirmMsg() {
+  const val = document.getElementById('userMsg').value.trim();
+  if (!val) return;
+  const replies = ['收到了，謝謝你說 ✨','我懂你的意思 ☁️','好，我記住了 🌤️','嗯嗯，我知道了'];
+  document.getElementById('replyMsg').textContent = replies[Math.floor(Math.random()*replies.length)];
+  document.getElementById('btn7').classList.add('visible');
+}
+
+/* 第8關：星星訊息 */
+const starMsgs = [
+  '謝謝你逗我笑過 😂',
+  '你是個特別的人 🌙',
+  '希望你一切都好 ☁️',
+  '沒有人的錯 ✨',
+  '那些時光都是真的 💫',
+  '好好照顧自己喔 🌤️',
+];
+function initStars() {
+  starsClicked = 0;
+  const area = document.getElementById('starsArea');
+  area.innerHTML = '';
+  const positions = [
+    [10,20],[40,5],[65,25],[20,55],[50,45],[75,10]
+  ];
+  starMsgs.forEach((msg, i) => {
+    const el = document.createElement('div');
+    el.style.cssText = `position:absolute;left:${positions[i][0]}%;top:${positions[i][1]}%;`;
+    const star = document.createElement('span');
+    star.className = 'obj';
+    star.style.position = 'relative';
+    star.style.fontSize = '2rem';
+    star.textContent = '⭐';
+    const tip = document.createElement('div');
+    tip.style.cssText = 'display:none;position:absolute;bottom:110%;left:50%;transform:translateX(-50%);background:#0c447c;color:#fff;border-radius:8px;padding:6px 10px;font-size:.78rem;white-space:nowrap;z-index:5';
+    tip.textContent = msg;
+    star.onclick = function() {
+      tip.style.display = tip.style.display === 'none' ? 'block' : 'none';
+      starsClicked++;
+      this.style.transform = 'scale(1.3)';
+      setTimeout(() => { this.style.transform = ''; }, 300);
+      if (starsClicked >= 3) document.getElementById('btn8').classList.add('visible');
+    };
+    el.appendChild(star);
+    el.appendChild(tip);
+    area.appendChild(el);
+  });
+}
+
+/* 終章 */
+function startFinal() {
+  launchFireworks();
+  const el = document.getElementById('finalLetter');
+  el.textContent = '';
+  let i = 0;
+  function type() {
+    if (i < FINAL_LETTER.length) {
+      el.textContent += FINAL_LETTER[i++];
+      setTimeout(type, 22);
+    }
+  }
+  setTimeout(type, 600);
+}
+
+/* 煙火 */
+function launchFireworks() {
+  const canvas = document.getElementById('fwCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const particles = [];
+  const colors = ['#378add','#85b7eb','#b5d4f4','#e6f1fb','#ffffff'];
+
+  function burst(x,y) {
+    for (let i = 0; i < 40; i++) {
+      const angle = (Math.PI*2/40)*i;
+      const speed = 2 + Math.random()*4;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle)*speed,
+        vy: Math.sin(angle)*speed,
+        alpha: 1,
+        color: colors[Math.floor(Math.random()*colors.length)],
+        r: 3+Math.random()*3
+      });
+    }
+  }
+
+  let shots = 0;
+  function shoot() {
+    burst(Math.random()*canvas.width, Math.random()*canvas.height*.6);
+    shots++;
+    if (shots < 8) setTimeout(shoot, 350);
+  }
+  shoot();
+
+  function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for (let i = particles.length-1; i>=0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += .06;
+      p.alpha -= .018;
+      if (p.alpha <= 0) { particles.splice(i,1); continue; }
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (particles.length > 0) requestAnimationFrame(draw);
+    else ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  draw();
+}
+
+document.getElementById('userMsg').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') confirmMsg();
+});
+</script>
+</body>
+</html>
